@@ -1,0 +1,196 @@
+{
+  "entities": {
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Private owner-only StarVault preferences and sync credentials stored per user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "githubPat": {
+          "type": "string",
+          "description": "User's GitHub Personal Access Token for star syncing."
+        },
+        "aiProvider": {
+          "type": "string",
+          "enum": ["GEMINI", "OPENAI_COMPATIBLE"],
+          "description": "Selected BYOK AI provider type."
+        },
+        "aiApiKey": {
+          "type": "string",
+          "description": "User's BYOK AI API key."
+        },
+        "aiModelId": {
+          "type": "string",
+          "description": "Configured AI model identifier."
+        },
+        "customBaseUrl": {
+          "type": "string",
+          "description": "Custom OpenAI-compatible base endpoint URL."
+        },
+        "keepUnstarredWithNotes": {
+          "type": "boolean",
+          "description": "Whether to preserve repos unstarred on GitHub if they have personal notes."
+        },
+        "autoSyncEnabled": {
+          "type": "boolean",
+          "description": "Whether automatic launch and periodic background star syncing is enabled."
+        },
+        "prefsUpdatedAtMillis": {
+          "type": "integer",
+          "description": "Client epoch millis when preferences were last edited."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "githubPat",
+        "aiProvider",
+        "aiApiKey",
+        "aiModelId",
+        "customBaseUrl",
+        "keepUnstarredWithNotes",
+        "autoSyncEnabled",
+        "prefsUpdatedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CollectionFolder": {
+      "title": "CollectionFolder",
+      "description": "User-created collection folder for organizing starred repositories.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "name": {
+          "type": "string",
+          "description": "Folder display name."
+        },
+        "iconName": {
+          "type": "string",
+          "description": "Icon identifier string for the folder."
+        },
+        "deleted": {
+          "type": "boolean",
+          "description": "Soft-deletion tombstone flag for cross-device folder removal sync."
+        },
+        "clientUpdatedAtMillis": {
+          "type": "integer",
+          "description": "Client epoch millis when the folder was last modified or deleted."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "iconName",
+        "deleted",
+        "clientUpdatedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RepoOrganizationMeta": {
+      "title": "RepoOrganizationMeta",
+      "description": "Per-repository user organization metadata keyed by GitHub repository ID.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "collectionId": {
+          "type": "string",
+          "description": "Optional assigned collection folder ID."
+        },
+        "aiSummary": {
+          "type": "string",
+          "description": "Optional AI-generated plain-English repository summary."
+        },
+        "aiTags": {
+          "type": "array",
+          "description": "Bounded list of up to 10 AI-generated tags."
+        },
+        "customTags": {
+          "type": "array",
+          "description": "Bounded list of up to 30 user-authored custom tags."
+        },
+        "personalNote": {
+          "type": "string",
+          "description": "User's personal markdown/text note for this repository."
+        },
+        "aiAnalyzed": {
+          "type": "boolean",
+          "description": "Whether the repository has been analyzed by AI."
+        },
+        "clientUpdatedAtMillis": {
+          "type": "integer",
+          "description": "Client epoch millis when organization metadata was last modified."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "aiTags",
+        "customTags",
+        "personalNote",
+        "aiAnalyzed",
+        "clientUpdatedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/preferences": {
+      "schema": {
+        "$ref": "#/entities/UserPreferences"
+      },
+      "description": "Owner-only preferences and API token configuration document."
+    },
+    "/users/{userId}/collections/{folderId}": {
+      "schema": {
+        "$ref": "#/entities/CollectionFolder"
+      },
+      "description": "User-scoped custom collection folders."
+    },
+    "/users/{userId}/repoMeta/{repoId}": {
+      "schema": {
+        "$ref": "#/entities/RepoOrganizationMeta"
+      },
+      "description": "User-scoped per-repo organization data (collections, tags, notes, AI summaries)."
+    }
+  }
+}

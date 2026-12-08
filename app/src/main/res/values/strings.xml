@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">StarVault</string>
+    <string name="tab_stars">Stars</string>
+    <string name="tab_collections">Collections</string>
+    <string name="tab_settings">Settings</string>
+    <string name="search_placeholder_local">Search stars, tags, notes…</string>
+    <string name="search_placeholder_ai">AI search (coming soon)…</string>
+    <string name="empty_stars_title">No stars synced yet</string>
+    <string name="empty_stars_subtitle">Add your GitHub token in Settings to sync your starred repositories.</string>
+    <string name="action_open_settings">Open Settings</string>
+    <string name="action_load_samples">Load Sample Stars</string>
+    <string name="action_open_browser">Open in Browser</string>
+    <string name="action_copy_url">Copy URL</string>
+    <string name="action_analyze_ai">Analyze with AI</string>
+</resources>

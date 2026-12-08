@@ -1,0 +1,168 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidStringList(items, maxLen) {
+      return items is list &&
+             items.size() <= maxLen &&
+             (items.size() == 0 || (items[0] is string && items[0].size() >= 1 && items[0].size() <= 64));
+    }
+
+    function isValidPreferences(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.githubPat is string && data.githubPat.size() <= 512 &&
+             data.aiProvider in ['GEMINI', 'OPENAI_COMPATIBLE'] &&
+             data.aiApiKey is string && data.aiApiKey.size() <= 512 &&
+             data.aiModelId is string && data.aiModelId.size() <= 128 &&
+             data.customBaseUrl is string && data.customBaseUrl.size() <= 512 &&
+             data.keepUnstarredWithNotes is bool &&
+             data.autoSyncEnabled is bool &&
+             data.prefsUpdatedAtMillis is int && data.prefsUpdatedAtMillis >= 0;
+    }
+
+    function isValidCollectionFolder(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.iconName is string && data.iconName.size() >= 1 && data.iconName.size() <= 40 &&
+             data.deleted is bool &&
+             data.clientUpdatedAtMillis is int && data.clientUpdatedAtMillis >= 0;
+    }
+
+    function isValidRepoMeta(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             (!('collectionId' in data) || isValidId(data.collectionId)) &&
+             (!('aiSummary' in data) || (data.aiSummary is string && data.aiSummary.size() <= 1000)) &&
+             isValidStringList(data.aiTags, 10) &&
+             isValidStringList(data.customTags, 30) &&
+             data.personalNote is string && data.personalNote.size() <= 5000 &&
+             data.aiAnalyzed is bool &&
+             data.clientUpdatedAtMillis is int && data.clientUpdatedAtMillis >= 0;
+    }
+
+    match /users/{userId}/private/{docId} {
+      allow get: if isOwner(userId) && docId == 'preferences';
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       docId == 'preferences' &&
+                       incoming().keys().hasAll([
+                         'userId', 'githubPat', 'aiProvider', 'aiApiKey', 'aiModelId',
+                         'customBaseUrl', 'keepUnstarredWithNotes', 'autoSyncEnabled',
+                         'prefsUpdatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'githubPat', 'aiProvider', 'aiApiKey', 'aiModelId',
+                         'customBaseUrl', 'keepUnstarredWithNotes', 'autoSyncEnabled',
+                         'prefsUpdatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPreferences(incoming()) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isOwner(userId) &&
+                       docId == 'preferences' &&
+                       isValidPreferences(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'githubPat', 'aiProvider', 'aiApiKey', 'aiModelId',
+                         'customBaseUrl', 'keepUnstarredWithNotes', 'autoSyncEnabled',
+                         'prefsUpdatedAtMillis', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && docId == 'preferences';
+    }
+
+    match /users/{userId}/collections/{folderId} {
+      allow get: if isOwner(userId) && isValidId(folderId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(folderId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'iconName', 'deleted',
+                         'clientUpdatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'iconName', 'deleted',
+                         'clientUpdatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCollectionFolder(incoming()) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(folderId) &&
+                       isValidCollectionFolder(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'iconName', 'deleted', 'clientUpdatedAtMillis', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(folderId);
+    }
+
+    match /users/{userId}/repoMeta/{repoId} {
+      allow get: if isOwner(userId) && isValidId(repoId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(repoId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'aiTags', 'customTags', 'personalNote',
+                         'aiAnalyzed', 'clientUpdatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'collectionId', 'aiSummary', 'aiTags', 'customTags',
+                         'personalNote', 'aiAnalyzed', 'clientUpdatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidRepoMeta(incoming()) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(repoId) &&
+                       isValidRepoMeta(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'collectionId', 'aiSummary', 'aiTags', 'customTags',
+                         'personalNote', 'aiAnalyzed', 'clientUpdatedAtMillis', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(repoId);
+    }
+  }
+}
